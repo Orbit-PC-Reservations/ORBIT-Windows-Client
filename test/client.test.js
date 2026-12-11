@@ -98,7 +98,7 @@ test("agent reports unpaired state without making a network call", async () => {
 });
 
 test("agent reports heartbeat success and failure", async () => {
-  const api = { deviceId: "pc", token: "x", heartbeat: async () => ({ status: "online" }) };
+  const api = { deviceId: "pc", token: "x", heartbeat: async () => ({ status: "online" }), getSession: async () => ({ session: null }) };
   const agent = new WorkstationAgent({ api, clock: () => new Date("2026-01-01T00:00:00.000Z") });
   agent.running = true;
   await agent.heartbeat();
