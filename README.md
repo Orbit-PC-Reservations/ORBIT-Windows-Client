@@ -39,7 +39,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\install-client.ps1
 ```
 
-The installer copies the client to `%LOCALAPPDATA%\ORBIT\WindowsClient`, asks for the ORBIT Server URL on first setup, optionally enables fullscreen browser launch, registers a current-user logon task, and starts it. It requires Node.js 22 or newer and does not install a Windows service.
+The installer copies the client to `%LOCALAPPDATA%\ORBIT\WindowsClient`, asks for the ORBIT Server URL on first setup, optionally enables fullscreen browser launch, registers a current-user logon task, and starts it. It requires Node.js 22.15 or newer and does not install a Windows service.
 
 ## Start automatically at Windows sign-in
 

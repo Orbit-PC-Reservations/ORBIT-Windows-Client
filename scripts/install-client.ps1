@@ -5,8 +5,10 @@ if (-not $node) {
     throw "Node.js 22 or newer is required. Install Node.js before installing ORBIT."
 }
 $versionText = (& $node.Source --version).Trim()
-if ($versionText -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) {
-    throw "Node.js 22 or newer is required. Found $versionText."
+try { $nodeVersion = [version]$versionText.TrimStart('v') }
+catch { throw "Could not determine the installed Node.js version: $versionText" }
+if ($nodeVersion -lt [version]"22.15.0") {
+    throw "Node.js 22.15 or newer is required for Windows system certificate trust. Found $versionText."
 }
 
 $sourceRoot = Split-Path -Parent $PSScriptRoot
@@ -43,7 +45,7 @@ if (-not (Test-Path -LiteralPath $envFile)) {
 $entry = Join-Path $installRoot "src\index.js"
 $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $taskName = "ORBIT Workstation Client"
-$action = New-ScheduledTaskAction -Execute $node.Source -Argument ('"' + $entry + '"') -WorkingDirectory $installRoot
+$action = New-ScheduledTaskAction -Execute $node.Source -Argument ('--use-system-ca "' + $entry + '"') -WorkingDirectory $installRoot
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
 $principal = New-ScheduledTaskPrincipal -UserId $currentUser -LogonType Interactive -RunLevel Limited
