@@ -190,6 +190,11 @@ test("credential store uses a Windows DPAPI runner and rejects other platforms",
   assert.deepEqual(loaded, { deviceId: "9", deviceToken: "device-secret" });
 });
 
+test("session polling interval is validated and configurable", () => {
+  assert.equal(loadConfig({ ORBIT_SESSION_POLL_INTERVAL_MS: "1000" }).sessionPollIntervalMs, 1000);
+  assert.throws(() => loadConfig({ ORBIT_SESSION_POLL_INTERVAL_MS: "500" }), /ORBIT_SESSION_POLL_INTERVAL_MS/);
+});
+
 test("kiosk mode configuration is opt-in and validates booleans", () => {
   assert.equal(loadConfig({ ORBIT_KIOSK_MODE: "true" }).kioskMode, true);
   assert.equal(loadConfig({ ORBIT_KIOSK_MODE: "false" }).kioskMode, false);
