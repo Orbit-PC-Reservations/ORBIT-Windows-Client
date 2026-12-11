@@ -96,7 +96,7 @@ async function poll(){
 poll();setInterval(poll,1000);
 </script></body></html>`;
 
-function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api }) {
+function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refreshSession = async () => {} }) {
   if (!["127.0.0.1", "::1", "localhost"].includes(host)) {
     throw new Error("The local status UI must bind to loopback only");
   }
@@ -133,11 +133,13 @@ function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api }) {
         if (pathname === "/reservations") return sendJson(res, 200, await api.getReservations());
         if (pathname === "/start") {
           const result = await api.startSession(data.reservationId);
+          await refreshSession();
           return sendJson(res, 200, result);
         }
         if (pathname === "/end") {
           const result = await api.endSession("user-ended");
           api.clearUserSession();
+          await refreshSession();
           return sendJson(res, 200, result);
         }
         if (pathname === "/logout") {
