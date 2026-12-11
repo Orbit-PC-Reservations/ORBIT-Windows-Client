@@ -52,7 +52,7 @@ class WorkstationAgent {
     }
   }
 
-  async refreshSession() {
+  markEnrolled() {\n    this.update({ enrolled: true, status: "connecting", lastError: null });\n    if (this.running) void this.heartbeat();\n  }\n\n  async refreshSession() {
     const current = await this.api.getSession();
     this.update({ session: current.session || null });
     return current;
