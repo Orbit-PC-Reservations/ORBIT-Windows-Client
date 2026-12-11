@@ -205,6 +205,7 @@ test("Windows kiosk launcher validates platform and starts Edge in fullscreen", 
     url: "http://127.0.0.1:4317",
     browserPath: "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
     platform: "win32",
+    exists: () => true,
     spawnImpl: (...args) => { launched = args; return child; }
   });
   assert.equal(result, child);
