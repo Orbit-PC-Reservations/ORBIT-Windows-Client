@@ -4,7 +4,7 @@ const { loadConfig } = require("./config");
 const { OrbitApi } = require("./api");
 const { WorkstationAgent } = require("./agent");
 const { createLocalUi } = require("./local-ui");
-const { loadCredentials, saveCredentials } = require("./credential-store");
+const { loadCredentials, saveCredentials } = require("./credential-store");\nconst { findBrowser, launchKiosk } = require("./windows-kiosk");
 
 async function main() {
   const config = loadConfig();
