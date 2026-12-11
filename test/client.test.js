@@ -59,6 +59,28 @@ test("API requires enrollment and sends bearer auth", async () => {
   assert.equal(request.url, "http://127.0.0.1:3000/api/device/heartbeat");
 });
 
+test("login stores a short-lived user token for session calls", async () => {
+  const seen = [];
+  const api = new OrbitApi({
+    baseUrl: "http://127.0.0.1:3000",
+    deviceId: "pc-01",
+    token: "device-secret",
+    fetchImpl: async (url, options) => {
+      seen.push(options.headers);
+      if (String(url).endsWith("/api/device/user/login")) {
+        return { ok: true, status: 200, text: async () => '{"userToken":"user-session-token","user":{"id":1}}' };
+      }
+      return { ok: true, status: 200, text: async () => '{"sessionId":2}' };
+    }
+  });
+  await api.login("student", "password");
+  await api.startSession(12);
+  assert.equal(seen[1]["X-ORBIT-User-Session"], "user-session-token");
+  api.clearUserSession();
+  await api.endSession();
+  assert.equal(seen[2]["X-ORBIT-User-Session"], undefined);
+});
+
 test("API reports server errors and invalid JSON", async () => {
   const makeApi = (fetchImpl) => new OrbitApi({ baseUrl: "http://127.0.0.1:3000", deviceId: "pc", token: "x", fetchImpl });
   await assert.rejects(makeApi(async () => ({ ok: false, status: 401, text: async () => '{"error":"Unauthorized"}' })).heartbeat(), /Unauthorized/);
