@@ -271,8 +271,8 @@ test("logger writes timestamped entries and rotates its previous file", () => {
     logger.info("client started", "http://127.0.0.1:4317");
     logger.warn("network unavailable");
     const first = fs.readFileSync(file, "utf8");
-    assert.match(first, /\\[INFO\\] client started/);
-    assert.match(first, /\\[WARN\\] network unavailable/);
+    assert.match(first, /\[INFO\] client started/);
+    assert.match(first, /\[WARN\] network unavailable/);
     logger.error("simulated error");
     assert.ok(fs.existsSync(file + ".1"));
     assert.match(fs.readFileSync(file, "utf8"), /simulated error/);
