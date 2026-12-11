@@ -92,7 +92,12 @@ $("logoutButton").onclick=async()=>{try{await post("/logout");signedIn=false;sho
 $("endButton").onclick=async()=>{try{await post("/end");signedIn=false;showSession(null);message("Session ended.");}catch(e){message(e.message,true);}};
 async function poll(){
  try{
-  const r=await fetch("/status",{cache:"no-store"}),s=await r.json();
+  const r=await fetch("/status",{cache:"no-store"});let s=await r.json();
+  const expiry=s.session&&Date.parse(s.session.expires_at||s.session.expiresAt);
+  if(s.session&&Number.isFinite(expiry)&&expiry<=Date.now()){
+   await fetch("/session",{cache:"no-store"}).catch(()=>{});
+   const updated=await fetch("/status",{cache:"no-store"});s=await updated.json();
+  }
   window.orbitEnrolled=!!s.enrolled;
   $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
   $("connection").textContent=s.connected?"Connected to ORBIT Server":"Server unavailable · new sessions are disabled";
@@ -129,6 +134,10 @@ function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refres
       return res.end(PAGE);
     }
     if (req.method === "GET" && pathname === "/status") return sendJson(res, 200, getStatus());
+    if (req.method === "GET" && pathname === "/session") {
+      try { await refreshSession(); return sendJson(res, 200, getStatus().session); }
+      catch (error) { return sendJson(res, error.status || 503, { error: error.message }); }
+    }
     if (req.method === "GET" && pathname === "/health") {
       const status = getStatus();
       return sendJson(res, 200, { ok: true, status: status.status, connected: status.connected });

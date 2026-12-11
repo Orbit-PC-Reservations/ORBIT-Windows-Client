@@ -28,5 +28,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check PowerShell installer syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @('scripts/install-autostart.ps1', 'scripts/uninstall-autostart.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+          }
       - name: Run tests
         run: npm test

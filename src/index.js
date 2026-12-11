@@ -5,6 +5,7 @@ const { OrbitApi } = require("./api");
 const { WorkstationAgent } = require("./agent");
 const { createLocalUi } = require("./local-ui");
 const { loadCredentials, saveCredentials } = require("./credential-store");
+const { findBrowser, launchKiosk } = require("./windows-kiosk");
 
 async function main() {
   const config = loadConfig();
@@ -27,8 +28,13 @@ async function main() {
   });
   const address = await ui.listen();
   agent.start();
-  console.log("ORBIT local status page: http://" + address.address + ":" + address.port);
+  const localUrl = "http://127.0.0.1:" + address.port;
+  if (config.kioskMode) {
+    launchKiosk({ url: localUrl, browserPath: config.kioskBrowserPath || findBrowser() });
+  }
+  console.log("ORBIT local status page: " + localUrl);
   console.log("Workstation state: " + (api.deviceId && api.token ? "enrolled" : "awaiting enrollment"));
+  if (config.kioskMode) console.log("Fullscreen kiosk browser launch enabled.");
   const shutdown = () => {
     agent.stop();
     ui.close().finally(() => process.exit(0));
