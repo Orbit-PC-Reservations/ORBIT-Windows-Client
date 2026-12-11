@@ -190,6 +190,31 @@ test("credential store uses a Windows DPAPI runner and rejects other platforms",
   assert.deepEqual(loaded, { deviceId: "9", deviceToken: "device-secret" });
 });
 
+test("kiosk mode configuration is opt-in and validates booleans", () => {
+  assert.equal(loadConfig({ ORBIT_KIOSK_MODE: "true" }).kioskMode, true);
+  assert.equal(loadConfig({ ORBIT_KIOSK_MODE: "false" }).kioskMode, false);
+  assert.throws(() => loadConfig({ ORBIT_KIOSK_MODE: "sometimes" }), /ORBIT_KIOSK_MODE/);
+});
+
+test("Windows kiosk launcher validates platform and starts Edge in fullscreen", () => {
+  const { launchKiosk, findBrowser } = require("../src/windows-kiosk");
+  assert.throws(() => launchKiosk({ url: "http://127.0.0.1:4317", browserPath: "msedge.exe", platform: "linux" }), /only on Windows/);
+  let launched;
+  const child = {};
+  const result = launchKiosk({
+    url: "http://127.0.0.1:4317",
+    browserPath: "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    platform: "win32",
+    spawnImpl: (...args) => { launched = args; return child; }
+  });
+  assert.equal(result, child);
+  assert.equal(launched[0], "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe");
+  assert.ok(launched[1].includes("--kiosk"));
+  assert.ok(launched[1].includes("--edge-kiosk-type=fullscreen"));
+  assert.equal(findBrowser({ env: { ORBIT_KIOSK_BROWSER_PATH: "C:\\Edge\\msedge.exe" }, exists: () => true }), "C:\\Edge\\msedge.exe");
+  assert.throws(() => launchKiosk({ url: "https://example.com", browserPath: "msedge.exe", platform: "win32" }), /local ORBIT/);
+});
+
 test("HTML output escapes untrusted status text", () => {
   assert.equal(escapeHtml('<script "x">&'), '&lt;script &quot;x&quot;&gt;&amp;');
   assert.throws(() => createLocalUi({ host: "0.0.0.0", getStatus: () => ({}) }), /loopback only/);
