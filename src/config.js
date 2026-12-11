@@ -55,6 +55,7 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
     host: read("ORBIT_CLIENT_HOST", "127.0.0.1"),
     port: positiveInteger(read("ORBIT_CLIENT_PORT"), 4317, "ORBIT_CLIENT_PORT", 1, 65535),
     heartbeatIntervalMs: positiveInteger(read("ORBIT_HEARTBEAT_INTERVAL_MS"), 30000, "ORBIT_HEARTBEAT_INTERVAL_MS", 5000),
+    sessionPollIntervalMs: positiveInteger(read("ORBIT_SESSION_POLL_INTERVAL_MS"), 5000, "ORBIT_SESSION_POLL_INTERVAL_MS", 1000, 60000),
     requestTimeoutMs: positiveInteger(read("ORBIT_REQUEST_TIMEOUT_MS"), 10000, "ORBIT_REQUEST_TIMEOUT_MS", 500, 120000),
     kioskMode: booleanValue(read("ORBIT_KIOSK_MODE"), false, "ORBIT_KIOSK_MODE"),
     kioskBrowserPath: read("ORBIT_KIOSK_BROWSER_PATH")
