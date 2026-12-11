@@ -166,6 +166,30 @@ test("local kiosk UI serves enrollment and status and handles enrollment", async
   }
 });
 
+test("credential store uses a Windows DPAPI runner and rejects other platforms", async () => {
+  const { saveCredentials, loadCredentials } = require("../src/credential-store");
+  let savedPayload;
+  await saveCredentials({
+    filePath: "C:\\Users\\Test\\AppData\\Local\\ORBIT\\device.dpapi",
+    credentials: { deviceId: 9, deviceToken: "device-secret" },
+    platform: "win32",
+    runner: async (script, payload) => { savedPayload = payload; return ""; }
+  });
+  assert.equal(JSON.parse(savedPayload.secret).deviceId, "9");
+  await assert.rejects(saveCredentials({
+    filePath: "/tmp/device.dpapi",
+    credentials: { deviceId: 1, deviceToken: "x" },
+    platform: "linux"
+  }), /only on Windows/);
+  const loaded = await loadCredentials({
+    filePath: "C:\\Users\\Test\\AppData\\Local\\ORBIT\\device.dpapi",
+    platform: "win32",
+    exists: () => true,
+    runner: async () => '{"deviceId":"9","deviceToken":"device-secret"}'
+  });
+  assert.deepEqual(loaded, { deviceId: "9", deviceToken: "device-secret" });
+});
+
 test("HTML output escapes untrusted status text", () => {
   assert.equal(escapeHtml('<script "x">&'), '&lt;script &quot;x&quot;&gt;&amp;');
   assert.throws(() => createLocalUi({ host: "0.0.0.0", getStatus: () => ({}) }), /loopback only/);
