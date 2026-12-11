@@ -4,7 +4,7 @@ The official Windows workstation agent for [ORBIT Server](https://github.com/Orb
 
 ORBIT Windows Client connects managed Windows PCs to an ORBIT Server. It is designed to provide workstation identity, server connectivity, user sign-in, reservation validation, session countdowns, and safe session expiry handling.
 
-> **Development status:** Initial foundation. This repository is not yet a production-ready kiosk or Windows service. Do not deploy it on public/shared PCs until device enrollment, user authentication, server-side session enforcement, secure credential storage, installer, and end-to-end tests are complete.
+> **Development status:** Initial foundation. This repository is still an early workstation application, not a locked-down Windows kiosk or production Windows service. Do not deploy it on public/shared PCs until Windows kiosk lockdown, installer/service integration, operational recovery, and end-to-end testing are complete.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ Do not commit `.env` or share device tokens. Production credential storage will 
 
 ## Planned integration contract
 
-The matching server-side implementation will provide device enrollment and these authenticated routes:
+The matching server-side implementation provides device enrollment and these authenticated routes:
 
 - `POST /api/device/heartbeat`
 - `POST /api/device/session/start`
@@ -58,7 +58,7 @@ The matching server-side implementation will provide device enrollment and these
 
 The client must fail closed when it cannot validate a session: it will never invent an offline authorization or extend an expired session locally.
 
-## Security notes
+## First-time workstation setup\n\n1. In the ORBIT Server dashboard, add a computer and add a user.\n2. Open the user row's **Set password** action and set an ORBIT password of at least 12 characters.\n3. Create a reservation for that user and assign it to the workstation.\n4. In the computer row, choose **Pair device** and copy the one-time code (valid for 10 minutes).\n5. Start this client on the Windows workstation and open the local URL shown in the terminal (normally `http://127.0.0.1:4317`).\n6. Enter the pairing code. The device token is stored using Windows DPAPI for the current Windows user.\n7. Sign in with the ORBIT username/password and start the assigned reservation.\n\n## Security notes
 
 - Device requests use HTTPS outside local development.
 - Device tokens are sent only in the Authorization header.
