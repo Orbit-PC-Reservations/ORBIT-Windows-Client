@@ -5,8 +5,8 @@
   "description": "Windows workstation agent for ORBIT Server",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node --use-system-ca src/index.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=22.0.0" }
+  "engines": { "node": ">=22.15.0" }
 }
