@@ -30,6 +30,13 @@ function positiveInteger(value, fallback, name, min = 1, max = 3600000) {
   return parsed;
 }
 
+function booleanValue(value, fallback, name) {
+  if (value === undefined || value === "") return fallback;
+  if (["true", "1", "yes"].includes(String(value).toLowerCase())) return true;
+  if (["false", "0", "no"].includes(String(value).toLowerCase())) return false;
+  throw new Error(name + " must be true or false");
+}
+
 function loadConfig(env = process.env, cwd = process.cwd()) {
   const file = parseEnvFile(path.join(cwd, ".env"));
   const read = (key, fallback = "") => env[key] !== undefined ? env[key] : (file[key] !== undefined ? file[key] : fallback);
@@ -48,7 +55,7 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
     host: read("ORBIT_CLIENT_HOST", "127.0.0.1"),
     port: positiveInteger(read("ORBIT_CLIENT_PORT"), 4317, "ORBIT_CLIENT_PORT", 1, 65535),
     heartbeatIntervalMs: positiveInteger(read("ORBIT_HEARTBEAT_INTERVAL_MS"), 30000, "ORBIT_HEARTBEAT_INTERVAL_MS", 5000),
-    requestTimeoutMs: positiveInteger(read("ORBIT_REQUEST_TIMEOUT_MS"), 10000, "ORBIT_REQUEST_TIMEOUT_MS", 500, 120000)
+    requestTimeoutMs: positiveInteger(read("ORBIT_REQUEST_TIMEOUT_MS"), 10000, "ORBIT_REQUEST_TIMEOUT_MS", 500, 120000),\n    kioskMode: booleanValue(read("ORBIT_KIOSK_MODE"), false, "ORBIT_KIOSK_MODE"),\n    kioskBrowserPath: read("ORBIT_KIOSK_BROWSER_PATH")
   });
 }
 
