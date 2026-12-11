@@ -216,6 +216,43 @@ test("Windows kiosk launcher validates platform and starts Edge in fullscreen", 
   assert.throws(() => launchKiosk({ url: "https://example.com", browserPath: "msedge.exe", platform: "win32" }), /local ORBIT/);
 });
 
+test("agent clears active session when device credentials are revoked", async () => {
+  const error = new Error("Device revoked");
+  error.status = 401;
+  const api = { deviceId: "pc", token: "old-token", heartbeat: async () => { throw error; }, getSession: async () => ({ session: null }) };
+  const agent = new WorkstationAgent({ api });
+  agent.state.session = { id: 5, expires_at: "2026-12-11T23:00:00.000Z" };
+  agent.running = true;
+  await agent.heartbeat();
+  assert.equal(agent.snapshot().enrolled, false);
+  assert.equal(agent.snapshot().session, null);
+  assert.equal(agent.snapshot().status, "unpaired");
+  agent.stop();
+});
+
+test("agent session refresh clears access after server authorization failure", async () => {
+  const error = new Error("Device revoked");
+  error.status = 403;
+  const api = { deviceId: "pc", token: "old-token", getSession: async () => { throw error; } };
+  const agent = new WorkstationAgent({ api });
+  agent.state.session = { id: 8 };
+  await assert.rejects(agent.refreshSession(), /Device revoked/);
+  assert.equal(agent.snapshot().enrolled, false);
+  assert.equal(agent.snapshot().session, null);
+  assert.equal(agent.snapshot().connected, false);
+});
+
+test("agent starts and stops both heartbeat and session polling timers", () => {
+  const api = { deviceId: "pc", token: "x", heartbeat: async () => ({ status: "online" }), getSession: async () => ({ session: null }) };
+  const agent = new WorkstationAgent({ api, intervalMs: 60000, sessionPollIntervalMs: 60000 });
+  agent.start();
+  assert.ok(agent.timer);
+  assert.ok(agent.sessionTimer);
+  agent.stop();
+  assert.equal(agent.timer, null);
+  assert.equal(agent.sessionTimer, null);
+});
+
 test("HTML output escapes untrusted status text", () => {
   assert.equal(escapeHtml('<script "x">&'), '&lt;script &quot;x&quot;&gt;&amp;');
   assert.throws(() => createLocalUi({ host: "0.0.0.0", getStatus: () => ({}) }), /loopback only/);
