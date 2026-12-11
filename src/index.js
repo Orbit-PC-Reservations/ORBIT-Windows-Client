@@ -14,7 +14,7 @@ async function main() {
     timeoutMs: config.requestTimeoutMs
   });
   const agent = new WorkstationAgent({ api, intervalMs: config.heartbeatIntervalMs });
-  const ui = createLocalUi({ host: config.host, port: config.port, getStatus: () => agent.snapshot() });
+  const ui = createLocalUi({ host: config.host, port: config.port, getStatus: () => agent.snapshot(), api, refreshSession: () => agent.refreshSession() });
   const address = await ui.listen();
   agent.start();
   console.log("ORBIT local status page: http://" + address.address + ":" + address.port);
