@@ -101,7 +101,7 @@ async function poll(){
     const updated=await fetch("/status",{cache:"no-store"});s=await updated.json();
     sessionExpired=!!s.session;
    }catch{sessionExpired=true;}
-  }else if(!s.session&&s.connected){sessionExpired=false;}
+  }else if(!s.enrolled||(!s.session&&s.connected)){sessionExpired=false;}
   window.orbitEnrolled=!!s.enrolled;
   $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
   $("connection").textContent=s.connected?"Connected to ORBIT Server":"Server unavailable · new sessions are disabled";
