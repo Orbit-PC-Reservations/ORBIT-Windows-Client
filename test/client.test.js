@@ -1,0 +1,95 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadConfig, parseEnvFile } = require("../src/config");
+const { OrbitApi } = require("../src/api");
+const { WorkstationAgent } = require("../src/agent");
+const { escapeHtml, createLocalUi } = require("../src/local-ui");
+
+test("loads safe loopback defaults", () => {
+  const config = loadConfig({}, "/directory-that-does-not-exist");
+  assert.equal(config.serverUrl, "http://127.0.0.1:3000");
+  assert.equal(config.host, "127.0.0.1");
+  assert.equal(config.port, 4317);
+  assert.equal(config.deviceToken, "");
+});
+
+test("requires HTTPS for non-loopback servers", () => {
+  assert.throws(() => loadConfig({ ORBIT_SERVER_URL: "http://192.168.1.20:3000" }), /HTTPS is required/);
+  assert.equal(loadConfig({ ORBIT_SERVER_URL: "https://orbit.example.com" }).serverUrl, "https://orbit.example.com");
+});
+
+test("rejects invalid ports and heartbeat intervals", () => {
+  assert.throws(() => loadConfig({ ORBIT_CLIENT_PORT: "70000" }), /ORBIT_CLIENT_PORT/);
+  assert.throws(() => loadConfig({ ORBIT_HEARTBEAT_INTERVAL_MS: "100" }), /ORBIT_HEARTBEAT_INTERVAL_MS/);
+});
+
+test("parses dotenv values and ignores comments", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orbit-config-"));
+  const file = path.join(dir, ".env");
+  fs.writeFileSync(file, "# comment\nORBIT_DEVICE_ID=pc-01\nORBIT_DEVICE_TOKEN=\"token value\"\n");
+  try {
+    assert.deepEqual(parseEnvFile(file), { ORBIT_DEVICE_ID: "pc-01", ORBIT_DEVICE_TOKEN: "token value" });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("API requires enrollment and sends bearer auth", async () => {
+  const apiUnpaired = new OrbitApi({ baseUrl: "http://127.0.0.1:3000", deviceId: "", token: "" });
+  await assert.rejects(apiUnpaired.heartbeat(), /not been enrolled/);
+  let request;
+  const api = new OrbitApi({
+    baseUrl: "http://127.0.0.1:3000",
+    deviceId: "pc-01",
+    token: "secret",
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return { ok: true, status: 200, text: async () => '{"status":"online"}' };
+    }
+  });
+  const result = await api.heartbeat({ clientVersion: "test" });
+  assert.equal(result.status, "online");
+  assert.equal(request.options.headers.Authorization, "Bearer secret");
+  assert.equal(request.options.headers["X-ORBIT-Device"], "pc-01");
+  assert.equal(request.url, "http://127.0.0.1:3000/api/device/heartbeat");
+});
+
+test("API reports server errors and invalid JSON", async () => {
+  const makeApi = (fetchImpl) => new OrbitApi({ baseUrl: "http://127.0.0.1:3000", deviceId: "pc", token: "x", fetchImpl });
+  await assert.rejects(makeApi(async () => ({ ok: false, status: 401, text: async () => '{"error":"Unauthorized"}' })).heartbeat(), /Unauthorized/);
+  await assert.rejects(makeApi(async () => ({ ok: true, status: 200, text: async () => 'not-json' })).heartbeat(), /invalid response/);
+});
+
+test("agent reports unpaired state without making a network call", async () => {
+  let calls = 0;
+  const agent = new WorkstationAgent({ api: { deviceId: "", token: "", heartbeat: async () => { calls++; } } });
+  agent.running = true;
+  await agent.heartbeat();
+  assert.equal(agent.snapshot().status, "unpaired");
+  assert.equal(calls, 0);
+  agent.stop();
+});
+
+test("agent reports heartbeat success and failure", async () => {
+  const api = { deviceId: "pc", token: "x", heartbeat: async () => ({ status: "online" }) };
+  const agent = new WorkstationAgent({ api, clock: () => new Date("2026-01-01T00:00:00.000Z") });
+  agent.running = true;
+  await agent.heartbeat();
+  assert.equal(agent.snapshot().connected, true);
+  assert.equal(agent.snapshot().status, "online");
+  api.heartbeat = async () => { throw new Error("network down"); };
+  await agent.heartbeat();
+  assert.equal(agent.snapshot().connected, false);
+  assert.equal(agent.snapshot().lastError, "network down");
+  agent.stop();
+});
+
+test("HTML output escapes untrusted status text", () => {
+  assert.equal(escapeHtml('<script "x">&'), '&lt;script &quot;x&quot;&gt;&amp;');
+  assert.throws(() => createLocalUi({ host: "0.0.0.0", getStatus: () => ({}) }), /loopback only/);
+});
