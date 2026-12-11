@@ -37,11 +37,13 @@ class WorkstationAgent {
     this.inFlight = true;
     try {
       const result = await this.api.heartbeat({ clientVersion: "0.1.0", reportedAt: this.clock().toISOString() });
+      const current = await this.api.getSession();
       this.update({
         status: result && result.status === "maintenance" ? "maintenance" : "online",
         connected: true,
         lastHeartbeat: this.clock().toISOString(),
-        lastError: null
+        lastError: null,
+        session: current.session || null
       });
     } catch (error) {
       this.update({ status: "offline", connected: false, lastError: error.message });
