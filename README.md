@@ -4,15 +4,16 @@ The official Windows workstation agent for [ORBIT Server](https://github.com/Orb
 
 ORBIT Windows Client connects managed Windows PCs to an ORBIT Server. It provides one-time device enrollment, workstation heartbeats, ORBIT user sign-in, reservation selection, and a server-authoritative session countdown.
 
-> **Development status:** Early functional client, not a locked-down Windows kiosk or production Windows service. Do not deploy it on public/shared PCs until Windows kiosk lockdown, installer/service integration, operational recovery, and end-to-end testing are complete.
+> **Development status:** Early functional client, not a fully locked-down public kiosk. Do not deploy it on public/shared PCs until Windows Assigned Access is configured, the complete installation is tested on the target PCs, and the remaining operational safeguards are verified.
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - Node.js 22 LTS or newer
 - An ORBIT Server with the Windows Client API enabled
+- Microsoft Edge or Google Chrome for optional fullscreen kiosk display
 
-## Development
+## Run
 
 ```powershell
 npm test
@@ -20,6 +21,31 @@ npm start
 ```
 
 The local kiosk screen listens on `http://127.0.0.1:4317` by default. Open the URL shown in the terminal.
+
+For Windows, you can also double-click `scripts\\run-orbit-client.cmd`.
+
+## Optional fullscreen browser
+
+Set `ORBIT_KIOSK_MODE=true` in `.env` to launch Microsoft Edge or Google Chrome in fullscreen kiosk mode when the client starts. The client auto-detects Edge first. Set `ORBIT_KIOSK_BROWSER_PATH` if auto-detection fails.
+
+This only launches the browser fullscreen. It does not prevent Windows keyboard shortcuts, switching accounts, ending the process, or accessing the desktop. For a real public kiosk, configure Windows **Assigned Access** with Edge pointed at the local ORBIT URL, and run the ORBIT agent under the same dedicated kiosk Windows account.
+
+## Start automatically at Windows sign-in
+
+Run PowerShell as the Windows user that will operate the client:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\scripts\\install-autostart.ps1
+```
+
+This creates a Task Scheduler logon task for the current user. It is not a Windows service and does not run before that user signs in. The task runs as the same user so Windows DPAPI can decrypt the saved device credentials.
+
+To remove it:
+
+```powershell
+.\\scripts\\uninstall-autostart.ps1
+```
 
 ## Configuration
 
@@ -35,6 +61,8 @@ Copy `.env.example` to `.env` if you need to override defaults.
 | `ORBIT_CLIENT_PORT` | `4317` | Local UI port |
 | `ORBIT_HEARTBEAT_INTERVAL_MS` | `30000` | Heartbeat interval |
 | `ORBIT_REQUEST_TIMEOUT_MS` | `10000` | API request timeout |
+| `ORBIT_KIOSK_MODE` | `false` | Launch the fullscreen browser |
+| `ORBIT_KIOSK_BROWSER_PATH` | auto-detect | Optional browser executable path |
 
 Do not commit `.env` or share device tokens. On Windows, enrolled device credentials are encrypted with DPAPI for the Windows user running the client. Moving the encrypted file to another Windows user or PC will not make it usable.
 
@@ -58,6 +86,7 @@ Do not commit `.env` or share device tokens. On Windows, enrolled device credent
 - Reservation-bound session start/end.
 - Live session countdown and server-side expiry checks.
 - Loopback-only kiosk UI with same-origin checks and restrictive browser security headers.
+- Optional fullscreen Edge/Chrome launch and current-user logon task.
 - Automated tests and CI on Windows and Ubuntu.
 
 ## Security and limitations
@@ -65,7 +94,7 @@ Do not commit `.env` or share device tokens. On Windows, enrolled device credent
 - Device tokens are sent only in the Authorization header.
 - The local UI binds to loopback and exposes no remote administration endpoint.
 - Server session expiry is authoritative; when the server reports no active session, the kiosk UI returns to sign-in.
-- This version does **not** lock Windows, log off a Windows account, or prevent users from switching away from the local UI. Do not treat the current UI as a security boundary or deploy it as a public kiosk yet.
+- This version does **not** lock Windows, log off a Windows account, or independently prevent users from switching away from the local UI. Configure Windows Assigned Access for a real kiosk boundary.
 - Remote ORBIT Server access must use HTTPS. The server refuses non-loopback binding unless TLS is configured.
 - No Windows user accounts are created or modified.
 
