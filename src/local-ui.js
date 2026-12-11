@@ -53,7 +53,7 @@ const PAGE = `<!doctype html>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-let signedIn=false,activeSession=null,working=false;
+let signedIn=false,activeSession=null,working=false,sessionExpired=false;
 async function post(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json().catch(()=>({error:"Unexpected local response"}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
 function message(value,isError=false){$("message").textContent=value||"";$("message").className=isError?"error": "muted";}
 function showSession(session){
@@ -95,14 +95,19 @@ async function poll(){
   const r=await fetch("/status",{cache:"no-store"});let s=await r.json();
   const expiry=s.session&&Date.parse(s.session.expires_at||s.session.expiresAt);
   if(s.session&&Number.isFinite(expiry)&&expiry<=Date.now()){
-   await fetch("/session",{cache:"no-store"}).catch(()=>{});
-   const updated=await fetch("/status",{cache:"no-store"});s=await updated.json();
-  }
+   try{
+    const verified=await fetch("/session",{cache:"no-store"});
+    if(!verified.ok)throw new Error("Server verification unavailable");
+    const updated=await fetch("/status",{cache:"no-store"});s=await updated.json();
+    sessionExpired=!!s.session;
+   }catch{sessionExpired=true;}
+  }else if(!s.session&&s.connected){sessionExpired=false;}
   window.orbitEnrolled=!!s.enrolled;
   $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
   $("connection").textContent=s.connected?"Connected to ORBIT Server":"Server unavailable · new sessions are disabled";
-  if(s.session){signedIn=false;showSession(s.session);const expiry=Date.parse(s.session.expires_at||s.session.expiresAt);const left=Math.max(0,expiry-Date.now());const total=Math.floor(left/1000);$("countdown").textContent=String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
-  else{showSession(null);if(s.enrolled&&!signedIn)$("loginPanel").classList.remove("hidden");if(s.lastError)message(s.lastError,true);}
+  if(s.session&&!sessionExpired){signedIn=false;showSession(s.session);$("endButton").disabled=false;const sessionExpiry=Date.parse(s.session.expires_at||s.session.expiresAt);const left=Math.max(0,sessionExpiry-Date.now());const total=Math.floor(left/1000);$("countdown").textContent=String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
+  else if(sessionExpired){showSession(null);$("sessionPanel").classList.remove("hidden");$("sessionUser").textContent="Session expired. Waiting for ORBIT Server confirmation."; $("countdown").textContent="00:00";$("endButton").disabled=true;$("loginPanel").classList.add("hidden");$("reservationPanel").classList.add("hidden");}
+  else{showSession(null);$("endButton").disabled=false;if(s.enrolled&&!signedIn)$("loginPanel").classList.remove("hidden");if(s.lastError)message(s.lastError,true);}
  }catch(e){$("connection").textContent="Local client status unavailable";}
 }
 poll();setInterval(poll,1000);
