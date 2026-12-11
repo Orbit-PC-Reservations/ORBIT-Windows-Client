@@ -16,7 +16,7 @@ async function main() {
     token: config.deviceToken || (stored && stored.deviceToken) || "",
     timeoutMs: config.requestTimeoutMs
   });
-  const agent = new WorkstationAgent({ api, intervalMs: config.heartbeatIntervalMs });
+  const agent = new WorkstationAgent({ api, intervalMs: config.heartbeatIntervalMs, sessionPollIntervalMs: config.sessionPollIntervalMs });
   const ui = createLocalUi({
     host: config.host,
     port: config.port,
