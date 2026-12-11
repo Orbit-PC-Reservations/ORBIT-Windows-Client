@@ -81,6 +81,23 @@ test("login stores a short-lived user token for session calls", async () => {
   assert.equal(seen[2]["X-ORBIT-User-Session"], undefined);
 });
 
+test("public enrollment accepts a one-time pairing code without device credentials", async () => {
+  let request;
+  const api = new OrbitApi({
+    baseUrl: "https://orbit.example.test",
+    fetchImpl: async (url, options) => {
+      request = { url: String(url), options };
+      return { ok: true, status: 201, text: async () => '{"deviceId":7,"deviceToken":"new-secret","computerName":"LAB-PC-07"}' };
+    }
+  });
+  const result = await api.enroll("PAIR-CODE");
+  assert.equal(result.deviceId, 7);
+  assert.equal(api.deviceId, "7");
+  assert.equal(api.token, "new-secret");
+  assert.equal(request.options.headers.Authorization, undefined);
+  assert.equal(JSON.parse(request.options.body).code, "PAIR-CODE");
+});
+
 test("API reports server errors and invalid JSON", async () => {
   const makeApi = (fetchImpl) => new OrbitApi({ baseUrl: "http://127.0.0.1:3000", deviceId: "pc", token: "x", fetchImpl });
   await assert.rejects(makeApi(async () => ({ ok: false, status: 401, text: async () => '{"error":"Unauthorized"}' })).heartbeat(), /Unauthorized/);
@@ -109,6 +126,44 @@ test("agent reports heartbeat success and failure", async () => {
   assert.equal(agent.snapshot().connected, false);
   assert.equal(agent.snapshot().lastError, "network down");
   agent.stop();
+});
+
+test("local kiosk UI serves enrollment and status and handles enrollment", async () => {
+  const { createLocalUi } = require("../src/local-ui");
+  let enrolled = false, saved = null, marked = false;
+  const api = {
+    enroll: async code => { assert.equal(code, "ONE-TIME"); enrolled = true; return { deviceId: 3, deviceToken: "secret", computerName: "LAB-03" }; },
+    login: async () => ({ user: { id: 1, username: "student" }, userToken: "user-token" }),
+    getReservations: async () => [],
+    startSession: async () => ({ sessionId: 4 }),
+    endSession: async () => ({ ok: true }),
+    clearUserSession() {}
+  };
+  const ui = createLocalUi({
+    port: 0,
+    getStatus: () => ({ status: enrolled ? "connecting" : "unpaired", enrolled, connected: false }),
+    api,
+    saveCredentials: async credentials => { saved = credentials; },
+    onEnrolled: () => { marked = true; }
+  });
+  const address = await ui.listen();
+  const base = "http://127.0.0.1:" + address.port;
+  try {
+    const page = await fetch(base + "/");
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Connect this PC/);
+    const status = await fetch(base + "/status");
+    assert.equal((await status.json()).enrolled, false);
+    const response = await fetch(base + "/enroll", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "ONE-TIME" })
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(saved, { deviceId: 3, deviceToken: "secret" });
+    assert.equal(marked, true);
+  } finally {
+    await ui.close();
+  }
 });
 
 test("HTML output escapes untrusted status text", () => {
