@@ -3,7 +3,7 @@
 const { loadConfig } = require("./config");
 const { OrbitApi } = require("./api");
 const { WorkstationAgent } = require("./agent");
-const { createLocalUi } = require("./local-ui");
+const { createLocalUi } = require("./local-ui");\nconst { loadCredentials, saveCredentials } = require("./credential-store");
 
 async function main() {
   const config = loadConfig();
@@ -14,7 +14,7 @@ async function main() {
     timeoutMs: config.requestTimeoutMs
   });
   const agent = new WorkstationAgent({ api, intervalMs: config.heartbeatIntervalMs });
-  const ui = createLocalUi({ host: config.host, port: config.port, getStatus: () => agent.snapshot(), api, refreshSession: () => agent.refreshSession() });
+  const ui = createLocalUi({ host: config.host, port: config.port, getStatus: () => agent.snapshot(), api, refreshSession: () => agent.refreshSession(), saveCredentials: credentials => saveCredentials({ filePath: config.credentialFile, credentials }), onEnrolled: () => agent.markEnrolled() });
   const address = await ui.listen();
   agent.start();
   console.log("ORBIT local status page: http://" + address.address + ":" + address.port);
