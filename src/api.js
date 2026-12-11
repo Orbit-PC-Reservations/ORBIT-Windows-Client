@@ -49,6 +49,39 @@ class OrbitApi {
     }
   }
 
+  async enroll(code) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const response = await this.fetch(new URL("/api/device/enroll", this.baseUrl), {
+        method: "POST",
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+        signal: controller.signal
+      });
+      const text = await response.text();
+      let data = null;
+      if (text) {
+        try { data = JSON.parse(text); }
+        catch { throw new Error("ORBIT Server returned an invalid response"); }
+      }
+      if (!response.ok) {
+        const error = new Error(data && data.error ? data.error : "Device enrollment failed (" + response.status + ")");
+        error.status = response.status;
+        throw error;
+      }
+      if (!data || !data.deviceId || !data.deviceToken) throw new Error("ORBIT Server returned incomplete device credentials");
+      this.deviceId = String(data.deviceId);
+      this.token = data.deviceToken;
+      return data;
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("ORBIT Server request timed out");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   heartbeat(details = {}) {
     return this.request("/api/device/heartbeat", { method: "POST", body: details });
   }
