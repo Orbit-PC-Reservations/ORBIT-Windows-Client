@@ -108,6 +108,10 @@ function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refres
     throw new Error("The local status UI must bind to loopback only");
   }
   const server = http.createServer(async (req, res) => {
+    let requestHost;
+    try { requestHost = new URL("http://" + (req.headers.host || "")).hostname; }
+    catch { return sendJson(res, 403, { error: "Invalid local host." }); }
+    if (!["127.0.0.1", "::1", "localhost"].includes(requestHost)) return sendJson(res, 403, { error: "Local host header rejected." });
     const pathname = new URL(req.url, "http://localhost").pathname;
     if (req.headers.origin) {
       try {
@@ -130,6 +134,7 @@ function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refres
       return sendJson(res, 200, { ok: true, status: status.status, connected: status.connected });
     }
     if (req.method === "POST" && pathname.startsWith("/")) {
+      if (!String(req.headers["content-type"] || "").toLowerCase().startsWith("application/json")) return sendJson(res, 415, { error: "JSON requests are required." });
       try {
         const data = await readJson(req);
         if (!api) throw new Error("ORBIT API is not configured.");
