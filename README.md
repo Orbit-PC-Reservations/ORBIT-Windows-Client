@@ -22,7 +22,7 @@ npm start
 
 The local kiosk screen listens on `http://127.0.0.1:4317` by default. Open the URL shown in the terminal.
 
-For Windows, you can also double-click `scripts\\run-orbit-client.cmd`.
+For Windows, you can also double-click `scripts\run-orbit-client.cmd`.
 
 ## Optional fullscreen browser
 
@@ -30,13 +30,24 @@ Set `ORBIT_KIOSK_MODE=true` in `.env` to launch Microsoft Edge or Google Chrome 
 
 This only launches the browser fullscreen. It does not prevent Windows keyboard shortcuts, switching accounts, ending the process, or accessing the desktop. For a real public kiosk, configure Windows **Assigned Access** with Edge pointed at the local ORBIT URL, and run the ORBIT agent under the same dedicated kiosk Windows account.
 
+## Install on a Windows workstation
+
+From the extracted client repository, open PowerShell and run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\install-client.ps1
+```
+
+The installer copies the client to `%LOCALAPPDATA%\ORBIT\WindowsClient`, asks for the ORBIT Server URL on first setup, optionally enables fullscreen browser launch, registers a current-user logon task, and starts it. It requires Node.js 22 or newer and does not install a Windows service.
+
 ## Start automatically at Windows sign-in
 
 Run PowerShell as the Windows user that will operate the client:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\scripts\\install-autostart.ps1
+.\scripts\install-autostart.ps1
 ```
 
 This creates a Task Scheduler logon task for the current user. It is not a Windows service and does not run before that user signs in. The task runs as the same user so Windows DPAPI can decrypt the saved device credentials.
@@ -44,7 +55,7 @@ This creates a Task Scheduler logon task for the current user. It is not a Windo
 To remove it:
 
 ```powershell
-.\\scripts\\uninstall-autostart.ps1
+.\scripts\uninstall-autostart.ps1
 ```
 
 ## Configuration
@@ -56,7 +67,7 @@ Copy `.env.example` to `.env` if you need to override defaults.
 | `ORBIT_SERVER_URL` | `http://127.0.0.1:3000` | ORBIT Server base URL |
 | `ORBIT_DEVICE_ID` | unset | Optional development override |
 | `ORBIT_DEVICE_TOKEN` | unset | Optional development-only token override |
-| `ORBIT_CREDENTIAL_FILE` | `%LOCALAPPDATA%\\ORBIT\\device-credentials.dpapi` | Windows DPAPI-protected device credentials |
+| `ORBIT_CREDENTIAL_FILE` | `%LOCALAPPDATA%\ORBIT\device-credentials.dpapi` | Windows DPAPI-protected device credentials |
 | `ORBIT_CLIENT_HOST` | `127.0.0.1` | Local UI bind address (loopback only) |
 | `ORBIT_CLIENT_PORT` | `4317` | Local UI port |
 | `ORBIT_HEARTBEAT_INTERVAL_MS` | `30000` | Heartbeat interval |

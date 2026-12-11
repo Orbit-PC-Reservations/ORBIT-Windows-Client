@@ -32,7 +32,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $files = @('scripts/install-autostart.ps1', 'scripts/uninstall-autostart.ps1')
+          $files = @('scripts/install-autostart.ps1', 'scripts/uninstall-autostart.ps1', 'scripts/install-client.ps1')
           foreach ($file in $files) {
             $tokens = $null
             $errors = $null
