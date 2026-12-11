@@ -52,6 +52,12 @@ class WorkstationAgent {
     }
   }
 
+  async refreshSession() {
+    const current = await this.api.getSession();
+    this.update({ session: current.session || null });
+    return current;
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
