@@ -58,6 +58,22 @@ To remove it:
 .\scripts\uninstall-autostart.ps1
 ```
 
+## Lock down a public workstation with Windows Assigned Access
+
+The ORBIT client runs as a normal Windows user process. Fullscreen browser mode alone is not a security boundary. For a shared/public PC, configure Windows Assigned Access separately:
+
+1. Create a dedicated **standard (non-administrator) Windows account** for the workstation.
+2. Sign in to that Windows account once.
+3. Install ORBIT while signed in as that account, and configure its server URL and device pairing. The scheduled task and DPAPI-protected device token must belong to this same Windows account.
+4. Leave `ORBIT_KIOSK_MODE=false` when using Assigned Access; Windows will launch Edge itself.
+5. In Windows Settings, open **Accounts → Other users → Set up a kiosk** (the exact labels vary by Windows version).
+6. Choose Microsoft Edge as the kiosk app and configure it to open `http://127.0.0.1:4317` in full-screen/digital-signage mode.
+7. Assign the dedicated kiosk account, then restart and test the workstation before making it available to users.
+
+The ORBIT logon task starts the local agent under the kiosk account. Edge displays the local sign-in screen; ORBIT validates user credentials and reservations with the server. Keep the kiosk Windows account separate from administrator accounts.
+
+If the Windows edition does not offer Assigned Access, fullscreen launch is only a convenience and does not prevent users from leaving the browser. Do not treat that configuration as a secure public workstation.
+
 ## Configuration
 
 Copy `.env.example` to `.env` if you need to override defaults.
