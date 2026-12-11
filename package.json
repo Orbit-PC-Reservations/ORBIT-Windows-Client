@@ -1,0 +1,12 @@
+{
+  "name": "@orbit/windows-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Windows workstation agent for ORBIT Server",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22.0.0" }
+}
