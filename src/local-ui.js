@@ -43,7 +43,7 @@ const PAGE = `<!doctype html>
 </style></head><body><main>
 <h1>ORBIT</h1><p class="muted">Managed workstation</p>
 <div id="state" class="state">Connecting</div><p id="connection" class="muted">Checking server connection…</p>
-<section id="loginPanel" class="panel hidden"><h2>Sign in</h2><p class="muted">Use your ORBIT account provided by staff.</p>
+<section id="enrollPanel" class="panel hidden"><h2>Connect this PC</h2><p class="muted">Enter the one-time pairing code generated from the ORBIT administrator dashboard.</p><form id="enrollForm"><label>Pairing code</label><input name="code" autocomplete="off" required maxlength="64"><button id="enrollButton">Connect to ORBIT</button></form></section>\n<section id="loginPanel" class="panel hidden"><h2>Sign in</h2><p class="muted">Use your ORBIT account provided by staff.</p>
 <form id="loginForm"><label>Username</label><input name="username" autocomplete="username" required maxlength="48"><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button id="loginButton">Sign in</button></form>
 </section>
 <section id="reservationPanel" class="panel hidden"><h2>Your reservations</h2><p class="muted">Choose a reservation assigned to this computer to start your session.</p><div id="reservations"></div><button id="logoutButton" type="button">Sign out</button></section>
@@ -74,6 +74,13 @@ async function loadReservations(){
   row.append(label,button);list.append(row);
  }
 }
+$("enrollForm").onsubmit=async event=>{
+ event.preventDefault();if(working)return;working=true;$("enrollButton").disabled=true;
+ const code=new FormData(event.target).get("code");
+ try{await post("/enroll",{code});event.target.reset();await poll();message("This workstation is now paired with ORBIT.");}
+ catch(e){message(e.message,true);}
+ finally{working=false;$("enrollButton").disabled=false;}
+};
 $("loginForm").onsubmit=async event=>{
  event.preventDefault();if(working)return;working=true;$("loginButton").disabled=true;
  const form=new FormData(event.target);
@@ -96,7 +103,7 @@ async function poll(){
 poll();setInterval(poll,1000);
 </script></body></html>`;
 
-function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refreshSession = async () => {} }) {
+function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refreshSession = async () => {}, saveCredentials = async () => {}, onEnrolled = () => {} }) {
   if (!["127.0.0.1", "::1", "localhost"].includes(host)) {
     throw new Error("The local status UI must bind to loopback only");
   }
@@ -126,6 +133,13 @@ function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api, refres
       try {
         const data = await readJson(req);
         if (!api) throw new Error("ORBIT API is not configured.");
+        if (pathname === "/enroll") {
+          if (getStatus().enrolled) throw new Error("This workstation is already enrolled.");
+          const result = await api.enroll(data.code);
+          await saveCredentials({ deviceId: result.deviceId, deviceToken: result.deviceToken });
+          onEnrolled();
+          return sendJson(res, 200, { ok: true, computerName: result.computerName });
+        }
         if (pathname === "/login") {
           const result = await api.login(data.username, data.password);
           return sendJson(res, 200, { user: result.user });
