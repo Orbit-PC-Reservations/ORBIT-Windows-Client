@@ -19,6 +19,7 @@ if (-not (Test-Path -LiteralPath $entry)) {
 }
 
 $taskName = "ORBIT Workstation Client"
+$currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $action = New-ScheduledTaskAction -Execute $node.Source -Argument ('"' + $entry + '"') -WorkingDirectory $clientRoot
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
