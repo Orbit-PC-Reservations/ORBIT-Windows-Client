@@ -1,14 +1,17 @@
 "use strict";
 
 class WorkstationAgent {
-  constructor({ api, intervalMs = 30000, onChange = () => {}, clock = () => new Date() }) {
+  constructor({ api, intervalMs = 30000, sessionPollIntervalMs = 5000, onChange = () => {}, clock = () => new Date() }) {
     this.api = api;
     this.intervalMs = intervalMs;
+    this.sessionPollIntervalMs = sessionPollIntervalMs;
     this.onChange = onChange;
     this.clock = clock;
     this.timer = null;
+    this.sessionTimer = null;
     this.running = false;
     this.inFlight = false;
+    this.sessionInFlight = false;
     this.state = {
       status: "starting",
       enrolled: Boolean(api.deviceId && api.token),
@@ -46,7 +49,11 @@ class WorkstationAgent {
         session: current.session || null
       });
     } catch (error) {
-      this.update({ status: "offline", connected: false, lastError: error.message });
+      if (error.status === 401 || error.status === 403) {
+        this.update({ status: "unpaired", enrolled: false, connected: false, session: null, lastError: error.message });
+      } else {
+        this.update({ status: "offline", connected: false, lastError: error.message });
+      }
     } finally {
       this.inFlight = false;
     }
@@ -58,9 +65,21 @@ class WorkstationAgent {
   }
 
   async refreshSession() {
-    const current = await this.api.getSession();
-    this.update({ session: current.session || null });
-    return current;
+    if (this.sessionInFlight) return { session: this.state.session };
+    if (!this.state.enrolled) return { session: null };
+    this.sessionInFlight = true;
+    try {
+      const current = await this.api.getSession();
+      this.update({ session: current.session || null, lastError: null });
+      return current;
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        this.update({ status: "unpaired", enrolled: false, connected: false, session: null, lastError: error.message });
+      }
+      throw error;
+    } finally {
+      this.sessionInFlight = false;
+    }
   }
 
   start() {
@@ -68,13 +87,23 @@ class WorkstationAgent {
     this.running = true;
     void this.heartbeat();
     this.timer = setInterval(() => void this.heartbeat(), this.intervalMs);
+    this.sessionTimer = setInterval(() => {
+      if (this.running && this.state.enrolled) {
+        void this.refreshSession().catch(error => {
+          if (error.status !== 401 && error.status !== 403) this.update({ lastError: error.message });
+        });
+      }
+    }, this.sessionPollIntervalMs);
     if (this.timer.unref) this.timer.unref();
+    if (this.sessionTimer.unref) this.sessionTimer.unref();
   }
 
   stop() {
     this.running = false;
     if (this.timer) clearInterval(this.timer);
+    if (this.sessionTimer) clearInterval(this.sessionTimer);
     this.timer = null;
+    this.sessionTimer = null;
   }
 }
 
