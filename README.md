@@ -59,7 +59,8 @@ Copy `.env.example` to `.env` if you need to override defaults.
 | `ORBIT_CREDENTIAL_FILE` | `%LOCALAPPDATA%\\ORBIT\\device-credentials.dpapi` | Windows DPAPI-protected device credentials |
 | `ORBIT_CLIENT_HOST` | `127.0.0.1` | Local UI bind address (loopback only) |
 | `ORBIT_CLIENT_PORT` | `4317` | Local UI port |
-| `ORBIT_HEARTBEAT_INTERVAL_MS` | `30000` | Heartbeat interval |\n| `ORBIT_SESSION_POLL_INTERVAL_MS` | `5000` | Active-session status poll interval |
+| `ORBIT_HEARTBEAT_INTERVAL_MS` | `30000` | Heartbeat interval |
+| `ORBIT_SESSION_POLL_INTERVAL_MS` | `5000` | Active-session status poll interval |
 | `ORBIT_REQUEST_TIMEOUT_MS` | `10000` | API request timeout |
 | `ORBIT_KIOSK_MODE` | `false` | Launch the fullscreen browser |
 | `ORBIT_KIOSK_BROWSER_PATH` | auto-detect | Optional browser executable path |
