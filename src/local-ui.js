@@ -8,31 +8,148 @@ function escapeHtml(value) {
   })[char]);
 }
 
-function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus }) {
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  });
+  res.end(body);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.setEncoding("utf8");
+    req.on("data", chunk => {
+      raw += chunk;
+      if (Buffer.byteLength(raw) > 16384) reject(new Error("Request too large."));
+    });
+    req.on("end", () => {
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); }
+      catch { reject(new Error("Invalid JSON.")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+const PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORBIT Workstation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#edf2ff;font:16px system-ui}main{width:min(94vw,650px);padding:32px;border:1px solid #283451;border-radius:18px;background:#141d32}h1{margin:0;font-size:2rem;letter-spacing:.12em}.muted{color:#aab7d1}.state{display:inline-block;margin:18px 0 8px;padding:7px 13px;border-radius:999px;background:#72551d;color:white;font-weight:700;text-transform:uppercase}.state.online{background:#16865b}label{display:block;margin:12px 0 5px;color:#aab7d1;font-size:13px}input{width:100%;padding:12px;border:1px solid #344361;border-radius:8px;background:#0d1629;color:#fff;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:#7568ef;color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:12px}button:disabled{opacity:.5;cursor:wait}.panel{margin-top:20px;padding:18px;border:1px solid #283451;border-radius:12px}.hidden{display:none!important}.error{color:#ff9dab}.reservation{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid #283451}.reservation button{white-space:nowrap;margin:0}.countdown{font-size:2rem;font-weight:750;margin:10px 0}.foot{margin-top:24px;color:#8493b1;font-size:12px}
+</style></head><body><main>
+<h1>ORBIT</h1><p class="muted">Managed workstation</p>
+<div id="state" class="state">Connecting</div><p id="connection" class="muted">Checking server connection…</p>
+<section id="loginPanel" class="panel hidden"><h2>Sign in</h2><p class="muted">Use your ORBIT account provided by staff.</p>
+<form id="loginForm"><label>Username</label><input name="username" autocomplete="username" required maxlength="48"><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button id="loginButton">Sign in</button></form>
+</section>
+<section id="reservationPanel" class="panel hidden"><h2>Your reservations</h2><p class="muted">Choose a reservation assigned to this computer to start your session.</p><div id="reservations"></div><button id="logoutButton" type="button">Sign out</button></section>
+<section id="sessionPanel" class="panel hidden"><h2>Session active</h2><p id="sessionUser" class="muted"></p><div id="countdown" class="countdown">--:--</div><p class="muted">Time remaining · session end is checked by the ORBIT Server.</p><button id="endButton" type="button">End session</button></section>
+<p id="message" role="status" class="muted"></p><p class="foot">ORBIT Windows Client · Local workstation screen</p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let signedIn=false,activeSession=null,working=false;
+async function post(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const d=await r.json().catch(()=>({error:"Unexpected local response"}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
+function message(value,isError=false){$("message").textContent=value||"";$("message").className=isError?"error": "muted";}
+function showSession(session){
+ activeSession=session||null;
+ $("loginPanel").classList.toggle("hidden",signedIn||!window.orbitEnrolled);
+ $("reservationPanel").classList.toggle("hidden",!signedIn||!!activeSession);
+ $("sessionPanel").classList.toggle("hidden",!activeSession);
+ if(activeSession){const user=activeSession.display_name||activeSession.username||"ORBIT user";$("sessionUser").textContent="Signed in as "+user;}
+}
+async function loadReservations(){
+ const data=await post("/reservations");
+ const list=$("reservations");list.replaceChildren();
+ if(!data.length){const p=document.createElement("p");p.className="muted";p.textContent="No active reservations are assigned to this computer. Ask staff to assign one to you.";list.append(p);return;}
+ for(const item of data){
+  const row=document.createElement("div");row.className="reservation";
+  const label=document.createElement("span");label.textContent=new Date(item.starts_at).toLocaleString()+" – "+new Date(item.ends_at).toLocaleTimeString();
+  const button=document.createElement("button");button.textContent="Start session";button.onclick=async()=>{try{button.disabled=true;await post("/start",{reservationId:item.id});signedIn=false;await poll();message("Your session has started.");}catch(e){button.disabled=false;message(e.message,true);}};
+  row.append(label,button);list.append(row);
+ }
+}
+$("loginForm").onsubmit=async event=>{
+ event.preventDefault();if(working)return;working=true;$("loginButton").disabled=true;
+ const form=new FormData(event.target);
+ try{await post("/login",{username:form.get("username"),password:form.get("password")});signedIn=true;await loadReservations();showSession(null);message("Signed in. Select your reservation.");}
+ catch(e){message(e.message,true);}
+ finally{working=false;$("loginButton").disabled=false;event.target.password.value="";}
+};
+$("logoutButton").onclick=async()=>{try{await post("/logout");signedIn=false;showSession(null);message("Signed out.");}catch(e){message(e.message,true);}};
+$("endButton").onclick=async()=>{try{await post("/end");signedIn=false;showSession(null);message("Session ended.");}catch(e){message(e.message,true);}};
+async function poll(){
+ try{
+  const r=await fetch("/status",{cache:"no-store"}),s=await r.json();
+  window.orbitEnrolled=!!s.enrolled;
+  $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
+  $("connection").textContent=s.connected?"Connected to ORBIT Server":"Server unavailable · new sessions are disabled";
+  if(s.session){signedIn=false;showSession(s.session);const expiry=Date.parse(s.session.expires_at||s.session.expiresAt);const left=Math.max(0,expiry-Date.now());const total=Math.floor(left/1000);$("countdown").textContent=String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
+  else{showSession(null);if(s.enrolled&&!signedIn)$("loginPanel").classList.remove("hidden");if(s.lastError)message(s.lastError,true);}
+ }catch(e){$("connection").textContent="Local client status unavailable";}
+}
+poll();setInterval(poll,1000);
+</script></body></html>`;
+
+function createLocalUi({ host = "127.0.0.1", port = 4317, getStatus, api }) {
   if (!["127.0.0.1", "::1", "localhost"].includes(host)) {
     throw new Error("The local status UI must bind to loopback only");
   }
-  const server = http.createServer((req, res) => {
-    if (req.method !== "GET" || !["/", "/health"].includes(new URL(req.url, "http://localhost").pathname)) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      return res.end("Not found");
+  const server = http.createServer(async (req, res) => {
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    if (req.headers.origin) {
+      try {
+        if (new URL(req.headers.origin).host !== req.headers.host) return sendJson(res, 403, { error: "Invalid local origin." });
+      } catch { return sendJson(res, 403, { error: "Invalid local origin." }); }
     }
-    const status = getStatus();
-    if (new URL(req.url, "http://localhost").pathname === "/health") {
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-      return res.end(JSON.stringify({ ok: true, status: status.status, connected: status.connected }));
+    if (req.method === "GET" && pathname === "/") {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
+      });
+      return res.end(PAGE);
     }
-    const color = status.connected ? "#16865b" : "#a36a16";
-    res.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY"
-    });
-    res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ORBIT Workstation</title><style>
-      *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#edf2ff;font:16px system-ui}main{width:min(92vw,560px);padding:36px;border:1px solid #283451;border-radius:18px;background:#141d32}h1{margin:0;font-size:2rem;letter-spacing:.12em}p{color:#aab7d1}.state{display:inline-block;margin:22px 0 8px;padding:8px 14px;border-radius:999px;background:${color};color:white;font-weight:700;text-transform:uppercase}.row{display:flex;justify-content:space-between;border-top:1px solid #283451;padding:14px 0;color:#b9c5dc}small{color:#8493b1}
-      </style><main><h1>ORBIT</h1><p>Managed workstation</p><div class="state">${escapeHtml(status.status)}</div><div class="row"><span>Server connection</span><strong>${status.connected ? "Connected" : "Not connected"}</strong></div><div class="row"><span>Device enrollment</span><strong>${status.enrolled ? "Enrolled" : "Required"}</strong></div><div class="row"><span>Last heartbeat</span><strong>${escapeHtml(status.lastHeartbeat || "Not yet received")}</strong></div><p>${escapeHtml(status.lastError || "This workstation is waiting for server instructions.")}</p><small>ORBIT Windows Client 0.1.0 · This screen does not grant access to a computer session.</small></main></html>`);
+    if (req.method === "GET" && pathname === "/status") return sendJson(res, 200, getStatus());
+    if (req.method === "GET" && pathname === "/health") {
+      const status = getStatus();
+      return sendJson(res, 200, { ok: true, status: status.status, connected: status.connected });
+    }
+    if (req.method === "POST" && pathname.startsWith("/")) {
+      try {
+        const data = await readJson(req);
+        if (!api) throw new Error("ORBIT API is not configured.");
+        if (pathname === "/login") {
+          const result = await api.login(data.username, data.password);
+          return sendJson(res, 200, { user: result.user });
+        }
+        if (pathname === "/reservations") return sendJson(res, 200, await api.getReservations());
+        if (pathname === "/start") {
+          const result = await api.startSession(data.reservationId);
+          return sendJson(res, 200, result);
+        }
+        if (pathname === "/end") {
+          const result = await api.endSession("user-ended");
+          api.clearUserSession();
+          return sendJson(res, 200, result);
+        }
+        if (pathname === "/logout") {
+          api.clearUserSession();
+          return sendJson(res, 200, { ok: true });
+        }
+      } catch (error) {
+        return sendJson(res, error.status || 400, { error: error.message });
+      }
+    }
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not found");
   });
   return {
     listen() {
