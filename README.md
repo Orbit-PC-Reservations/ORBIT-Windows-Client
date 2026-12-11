@@ -30,6 +30,17 @@ Set `ORBIT_KIOSK_MODE=true` in `.env` to launch Microsoft Edge or Google Chrome 
 
 This only launches the browser fullscreen. It does not prevent Windows keyboard shortcuts, switching accounts, ending the process, or accessing the desktop. For a real public kiosk, configure Windows **Assigned Access** with Edge pointed at the local ORBIT URL, and run the ORBIT agent under the same dedicated kiosk Windows account.
 
+## Install on a Windows workstation
+
+From the extracted client repository, open PowerShell and run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\scripts\\install-client.ps1
+```
+
+The installer copies the client to `%LOCALAPPDATA%\\ORBIT\\WindowsClient`, asks for the ORBIT Server URL on first setup, optionally enables fullscreen browser launch, registers a current-user logon task, and starts it. It requires Node.js 22 or newer and does not install a Windows service.
+
 ## Start automatically at Windows sign-in
 
 Run PowerShell as the Windows user that will operate the client:
