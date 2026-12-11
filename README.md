@@ -68,6 +68,7 @@ Copy `.env.example` to `.env` if you need to override defaults.
 | `ORBIT_DEVICE_ID` | unset | Optional development override |
 | `ORBIT_DEVICE_TOKEN` | unset | Optional development-only token override |
 | `ORBIT_CREDENTIAL_FILE` | `%LOCALAPPDATA%\ORBIT\device-credentials.dpapi` | Windows DPAPI-protected device credentials |
+| `ORBIT_LOG_FILE` | `%LOCALAPPDATA%\\ORBIT\\logs\\client.log` | Rotating workstation log file |
 | `ORBIT_CLIENT_HOST` | `127.0.0.1` | Local UI bind address (loopback only) |
 | `ORBIT_CLIENT_PORT` | `4317` | Local UI port |
 | `ORBIT_HEARTBEAT_INTERVAL_MS` | `30000` | Heartbeat interval |

@@ -258,6 +258,29 @@ test("agent starts and stops both heartbeat and session polling timers", () => {
   assert.equal(agent.sessionTimer, null);
 });
 
+test("logger writes timestamped entries and rotates its previous file", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { createLogger } = require("../src/logger");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orbit-logs-"));
+  const file = path.join(dir, "client.log");
+  const quietConsole = { log() {}, warn() {}, error() {} };
+  try {
+    const logger = createLogger({ filePath: file, maxBytes: 100, consoleImpl: quietConsole });
+    logger.info("client started", "http://127.0.0.1:4317");
+    logger.warn("network unavailable");
+    const first = fs.readFileSync(file, "utf8");
+    assert.match(first, /\[INFO\] client started/);
+    assert.match(first, /\[WARN\] network unavailable/);
+    logger.error("simulated error");
+    assert.ok(fs.existsSync(file + ".1"));
+    assert.match(fs.readFileSync(file, "utf8"), /simulated error/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("HTML output escapes untrusted status text", () => {
   assert.equal(escapeHtml('<script "x">&'), '&lt;script &quot;x&quot;&gt;&amp;');
   assert.throws(() => createLocalUi({ host: "0.0.0.0", getStatus: () => ({}) }), /loopback only/);

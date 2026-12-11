@@ -52,6 +52,7 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
     deviceId: read("ORBIT_DEVICE_ID"),
     deviceToken: read("ORBIT_DEVICE_TOKEN"),
     credentialFile: read("ORBIT_CREDENTIAL_FILE") || path.join(read("LOCALAPPDATA", cwd), "ORBIT", "device-credentials.dpapi"),
+    logFile: read("ORBIT_LOG_FILE") || path.join(read("LOCALAPPDATA", cwd), "ORBIT", "logs", "client.log"),
     host: read("ORBIT_CLIENT_HOST", "127.0.0.1"),
     port: positiveInteger(read("ORBIT_CLIENT_PORT"), 4317, "ORBIT_CLIENT_PORT", 1, 65535),
     heartbeatIntervalMs: positiveInteger(read("ORBIT_HEARTBEAT_INTERVAL_MS"), 30000, "ORBIT_HEARTBEAT_INTERVAL_MS", 5000),
