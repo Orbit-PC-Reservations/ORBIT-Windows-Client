@@ -57,6 +57,10 @@ class OrbitApi {
     return this.request("/api/device/session");
   }
 
+  getReservations() {
+    return this.request("/api/device/user/reservations");
+  }
+
   async login(username, password) {
     const result = await this.request("/api/device/user/login", { method: "POST", body: { username, password } });
     this.userToken = result.userToken;
