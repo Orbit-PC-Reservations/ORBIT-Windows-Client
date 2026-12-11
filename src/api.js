@@ -5,6 +5,7 @@ class OrbitApi {
     this.baseUrl = new URL(baseUrl);
     this.deviceId = deviceId;
     this.token = token;
+    this.userToken = null;
     this.timeoutMs = timeoutMs;
     this.fetch = fetchImpl;
   }
@@ -21,6 +22,7 @@ class OrbitApi {
           "Accept": "application/json",
           "Authorization": "Bearer " + this.token,
           "X-ORBIT-Device": this.deviceId,
+          ...(this.userToken ? { "X-ORBIT-User-Session": this.userToken } : {}),
           ...(body === undefined ? {} : { "Content-Type": "application/json" })
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -55,8 +57,14 @@ class OrbitApi {
     return this.request("/api/device/session");
   }
 
-  login(username, password) {
-    return this.request("/api/device/user/login", { method: "POST", body: { username, password } });
+  async login(username, password) {
+    const result = await this.request("/api/device/user/login", { method: "POST", body: { username, password } });
+    this.userToken = result.userToken;
+    return result;
+  }
+
+  clearUserSession() {
+    this.userToken = null;
   }
 
   startSession(reservationId) {
