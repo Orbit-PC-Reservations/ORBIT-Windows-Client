@@ -17,6 +17,7 @@ $installRoot = Join-Path $orbitRoot "WindowsClient"
 $stagingRoot = Join-Path $orbitRoot "WindowsClient.next"
 $previousRoot = Join-Path $orbitRoot "WindowsClient.previous"
 $taskName = "ORBIT Workstation Client"
+$installSwapped = $false
 New-Item -ItemType Directory -Force -Path $orbitRoot | Out-Null
 
 if (Test-Path -LiteralPath $stagingRoot) {
@@ -70,6 +71,7 @@ try {
         Move-Item -LiteralPath $installRoot -Destination $previousRoot
     }
     Move-Item -LiteralPath $stagingRoot -Destination $installRoot
+    $installSwapped = $true
 
     $action = New-ScheduledTaskAction -Execute $node.Source -Argument ('--use-system-ca "' + $entry + '"') -WorkingDirectory $installRoot
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $currentUser
@@ -89,10 +91,10 @@ try {
     if (Test-Path -LiteralPath $stagingRoot) {
         Remove-Item -LiteralPath $stagingRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
-    if (Test-Path -LiteralPath $installRoot) {
+    if ($installSwapped -and (Test-Path -LiteralPath $installRoot)) {
         Remove-Item -LiteralPath $installRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
-    if (Test-Path -LiteralPath $previousRoot) {
+    if ((Test-Path -LiteralPath $previousRoot) -and -not (Test-Path -LiteralPath $installRoot)) {
         Move-Item -LiteralPath $previousRoot -Destination $installRoot -Force
     }
     $oldTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
