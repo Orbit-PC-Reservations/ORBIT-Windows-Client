@@ -58,6 +58,7 @@ async function post(path,data={}){const r=await fetch(path,{method:"POST",header
 function message(value,isError=false){$("message").textContent=value||"";$("message").className=isError?"error": "muted";}
 function showSession(session){
  activeSession=session||null;
+ $("enrollPanel").classList.toggle("hidden",!!window.orbitEnrolled);
  $("loginPanel").classList.toggle("hidden",signedIn||!window.orbitEnrolled);
  $("reservationPanel").classList.toggle("hidden",!signedIn||!!activeSession);
  $("sessionPanel").classList.toggle("hidden",!activeSession);
@@ -104,7 +105,7 @@ async function poll(){
   }else if(!s.enrolled||(!s.session&&s.connected)){sessionExpired=false;}
   window.orbitEnrolled=!!s.enrolled;
   $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
-  $("connection").textContent=s.connected?"Connected to ORBIT Server":"Server unavailable · new sessions are disabled";
+  $("connection").textContent=s.connected?"Connected to ORBIT Server":(s.enrolled?"Server unavailable · new sessions are disabled":"Not yet paired · checking ORBIT Server connection");
   if(s.session&&!sessionExpired){signedIn=false;showSession(s.session);$("endButton").disabled=false;const sessionExpiry=Date.parse(s.session.expires_at||s.session.expiresAt);const left=Math.max(0,sessionExpiry-Date.now());const total=Math.floor(left/1000);$("countdown").textContent=String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
   else if(sessionExpired){showSession(null);$("sessionPanel").classList.remove("hidden");$("sessionUser").textContent="Session expired. Waiting for ORBIT Server confirmation."; $("countdown").textContent="00:00";$("endButton").disabled=true;$("loginPanel").classList.add("hidden");$("reservationPanel").classList.add("hidden");}
   else{showSession(null);$("endButton").disabled=false;if(s.enrolled&&!signedIn)$("loginPanel").classList.remove("hidden");if(s.lastError)message(s.lastError,true);}
