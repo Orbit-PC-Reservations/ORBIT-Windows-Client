@@ -56,7 +56,7 @@ class OrbitApi {
       const response = await this.fetch(new URL("/health", this.baseUrl), { headers: { "Accept": "application/json" }, signal: controller.signal });
       if (!response.ok) throw new Error("ORBIT Server health check failed (" + response.status + ")");
       const data = await response.json();
-      if (!data || data.ok !== true) throw new Error("ORBIT Server health check returned an invalid response");
+      if (!data || data.status !== "ok") throw new Error("ORBIT Server health check returned an invalid response");
       return data;
     } catch (error) {
       if (error.name === "AbortError") throw new Error("ORBIT Server health check timed out");
