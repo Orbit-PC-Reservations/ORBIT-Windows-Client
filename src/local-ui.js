@@ -42,7 +42,7 @@ const PAGE = `<!doctype html>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#edf2ff;font:16px system-ui}main{width:min(94vw,650px);padding:32px;border:1px solid #283451;border-radius:18px;background:#141d32}h1{margin:0;font-size:2rem;letter-spacing:.12em}.muted{color:#aab7d1}.state{display:inline-block;margin:18px 0 8px;padding:7px 13px;border-radius:999px;background:#72551d;color:white;font-weight:700;text-transform:uppercase}.state.online{background:#16865b}label{display:block;margin:12px 0 5px;color:#aab7d1;font-size:13px}input{width:100%;padding:12px;border:1px solid #344361;border-radius:8px;background:#0d1629;color:#fff;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:#7568ef;color:white;font:inherit;font-weight:650;cursor:pointer;margin-top:12px}button:disabled{opacity:.5;cursor:wait}.panel{margin-top:20px;padding:18px;border:1px solid #283451;border-radius:12px}.hidden{display:none!important}.error{color:#ff9dab}.reservation{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid #283451}.reservation button{white-space:nowrap;margin:0}.countdown{font-size:2rem;font-weight:750;margin:10px 0}.foot{margin-top:24px;color:#8493b1;font-size:12px}
 </style></head><body><main>
 <h1>ORBIT</h1><p class="muted">Managed workstation</p>
-<div id="state" class="state">Connecting</div><p id="connection" class="muted">Checking server connection…</p>
+<div id="state" class="state" role="status" aria-live="polite">Connecting</div><p id="connection" class="muted">Checking server connection…</p><button id="retryButton" type="button">Check connection</button>
 <section id="enrollPanel" class="panel hidden"><h2>Connect this PC</h2><p class="muted">Enter the one-time pairing code generated from the ORBIT administrator dashboard.</p><form id="enrollForm"><label>Pairing code</label><input name="code" autocomplete="off" required maxlength="64"><button id="enrollButton">Connect to ORBIT</button></form></section>\n<section id="loginPanel" class="panel hidden"><h2>Sign in</h2><p class="muted">Use your ORBIT account provided by staff.</p>
 <form id="loginForm"><label>Username</label><input name="username" autocomplete="username" required maxlength="48"><label>Password</label><input name="password" type="password" autocomplete="current-password" required><button id="loginButton">Sign in</button></form>
 </section>
@@ -91,6 +91,7 @@ $("loginForm").onsubmit=async event=>{
 };
 $("logoutButton").onclick=async()=>{try{await post("/logout");signedIn=false;showSession(null);message("Signed out.");}catch(e){message(e.message,true);}};
 $("endButton").onclick=async()=>{try{await post("/end");signedIn=false;showSession(null);message("Session ended.");}catch(e){message(e.message,true);}};
+$("retryButton").onclick=async()=>{const b=$("retryButton");b.disabled=true;b.textContent="Checking…";try{await poll();}finally{b.disabled=false;b.textContent="Check connection";}};
 async function poll(){
  try{
   const r=await fetch("/status",{cache:"no-store"});let s=await r.json();
@@ -105,7 +106,7 @@ async function poll(){
   }else if(!s.enrolled||(!s.session&&s.connected)){sessionExpired=false;}
   window.orbitEnrolled=!!s.enrolled;
   $("state").textContent=s.status;$("state").className="state"+(s.connected?" online":"");
-  $("connection").textContent=s.connected?"Connected to ORBIT Server":(s.enrolled?"Server unavailable · new sessions are disabled":"Not yet paired · checking ORBIT Server connection");
+  $("connection").textContent=s.connected?(s.enrolled?"Connected to ORBIT Server · this PC is paired":"Connected to ORBIT Server · enter your pairing code"):(s.lastError||"Cannot reach ORBIT Server · check the server URL and that the server is running.");
   if(s.session&&!sessionExpired){signedIn=false;showSession(s.session);$("endButton").disabled=false;const sessionExpiry=Date.parse(s.session.expires_at||s.session.expiresAt);const left=Math.max(0,sessionExpiry-Date.now());const total=Math.floor(left/1000);$("countdown").textContent=String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");}
   else if(sessionExpired){showSession(null);$("sessionPanel").classList.remove("hidden");$("sessionUser").textContent="Session expired. Waiting for ORBIT Server confirmation."; $("countdown").textContent="00:00";$("endButton").disabled=true;$("loginPanel").classList.add("hidden");$("reservationPanel").classList.add("hidden");}
   else{showSession(null);$("endButton").disabled=false;if(s.enrolled&&!signedIn)$("loginPanel").classList.remove("hidden");if(s.lastError)message(s.lastError,true);}
