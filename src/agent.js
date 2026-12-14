@@ -34,7 +34,12 @@ class WorkstationAgent {
   async heartbeat() {
     if (this.inFlight || !this.running) return;
     if (!this.state.enrolled) {
-      this.update({ status: "unpaired", connected: false, lastError: "This PC needs to be enrolled by an administrator." });
+      try {
+        await this.api.checkHealth();
+        this.update({ status: "unpaired", connected: true, lastError: "This PC needs to be enrolled by an administrator." });
+      } catch (error) {
+        this.update({ status: "unpaired", connected: false, lastError: error.message });
+      }
       return;
     }
     this.inFlight = true;
